@@ -1,322 +1,135 @@
+# ReserveSmith
 
-```
+ReserveSmith is a short-term rental booking platform. Guests can search by location, dates, guest count, and price, check availability, and book and pay through Braintree. Hosts manage listings, photos, rates, stay rules, and calendars with iCal sync. Administrators manage accounts, review listings, and verify tax information.
 
-### Chạy dự án trên máy mới (Local Development)
+## Technology and project structure
 
-Phần này dành cho người nhận bàn giao dự án. Làm theo đúng thứ tự là có thể
-chạy được cả backend và frontend ở máy local.
+| Component | Technology and location |
+| --- | --- |
+| Frontend | React, Vite, and Tailwind CSS in [frontend/](frontend/) |
+| API | Node.js and Express in [backend/src/](backend/src/) |
+| Database | MySQL 8 with a [Prisma schema](backend/prisma/schema.prisma) and [migrations](backend/prisma/migrations/) |
+| Integrations | Braintree for payments, SMTP for booking emails, and iCal for calendar sync |
+| Deployment | [Docker Compose](docker-compose.yml) runs MySQL, the backend, and Nginx. Nginx serves the frontend and proxies `/api/` to the backend on the same origin. |
 
-### Yêu cầu
+## Local setup
 
-- **Node.js 20 trở lên** (khuyến nghị 20 hoặc 22 LTS) và npm đi kèm
-- **MySQL 8** hoặc **MariaDB 10.4+** (Docker, XAMPP hoặc cài trực tiếp)
-- **Git** nếu lấy source từ repository
-
-Kiểm tra phiên bản:
-
-```bash
-node -v
-npm -v
-git --version
-```
-
-> Không copy thư mục `node_modules`, `dist` hoặc file `.env` từ máy cũ sang.
-> Chỉ cần source code; các thư mục/file này sẽ được tạo lại ở máy mới.
-
-### 1. Lấy source code
-
-Clone từ Git:
+Use Node.js 20.9 or later with npm, and MySQL 8 installed locally or running through Docker Compose. Use Git to clone the repository.
 
 ```bash
-git clone <URL_REPOSITORY> booking-platform
-cd booking-platform
+git clone https://github.com/hovansang113/Reservesmith.git
+cd Reservesmith
 ```
 
-Hoặc giải nén file nén rồi mở terminal tại thư mục gốc dự án (nơi có
-`README.md`, `docker-compose.yml`, thư mục `backend/` và `frontend/`).
+### 1. Create the environment files
 
-### 2. Chuẩn bị MySQL
-
-Chọn **một** trong hai cách dưới đây.
-
-#### Cách A — Dùng Docker (khuyến nghị nếu đã có Docker)
-
-1. Tạo file `.env` ở thư mục gốc từ file mẫu:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Windows PowerShell:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-2. Mở `.env`, đặt mật khẩu MySQL:
-
-   ```env
-   MYSQL_ROOT_PASSWORD=mat_khau_mysql_cua_ban
-   SITE_URL=http://localhost
-   ```
-
-3. Khởi động riêng MySQL:
-
-   ```bash
-   docker compose up -d mysql
-   docker compose ps
-   ```
-
-   Cột `STATUS` phải là `Up` hoặc `healthy`. Database `booking_platform`
-   được tạo tự động bởi Docker Compose.
-
-> Nếu cổng `3306` đang bị chiếm bởi MySQL/XAMPP khác, hãy tắt MySQL đó trước
-> hoặc đổi cổng trong `docker-compose.yml`.
-
-#### Cách B — Dùng XAMPP / MySQL cài sẵn
-
-1. Mở **XAMPP Control Panel** → bấm **Start** ở dòng MySQL.
-2. Tạo database:
-
-   ```sql
-   CREATE DATABASE IF NOT EXISTS booking_platform
-     CHARACTER SET utf8mb4
-     COLLATE utf8mb4_unicode_ci;
-   ```
-
-   Bằng dòng lệnh (XAMPP trên Windows):
-
-   ```powershell
-   & "C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS booking_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-   ```
-
-3. Nếu MySQL root có mật khẩu, ghi nhớ mật khẩu để điền vào bước sau.
-   Mặc định XAMPP thường là root **không có mật khẩu**.
-
-### 3. Cấu hình và chạy Backend
-
-```bash
-cd backend
-npm ci
-cp .env.example .env
-```
-
-Windows PowerShell:
+On first setup, copy the example files from the project root.
 
 ```powershell
-cd backend
-npm ci
 Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
 ```
 
-Mở `backend/.env` và sửa các giá trị sau:
+On macOS or Linux, use `cp` with the same paths. The `.env` files contain environment-specific configuration and are ignored by Git.
 
-```env
-PORT=5000
-NODE_ENV=development
+### 2. Set up MySQL and configure the backend
 
-# Nếu dùng Docker MySQL:
-DATABASE_URL="mysql://root:mat_khau_mysql_cua_ban@localhost:3306/booking_platform"
+If you use Docker, set `MYSQL_ROOT_PASSWORD` in the root `.env` file, then run `docker compose up -d mysql`. Compose creates the `booking_platform` database and binds MySQL to `127.0.0.1:3306`. Check the service status with `docker compose ps mysql`.
 
-# Nếu dùng XAMPP root không mật khẩu:
-# DATABASE_URL="mysql://root@localhost:3306/booking_platform"
+If MySQL is installed locally, create the database with an account that has permission to do so.
 
-JWT_SECRET=thay_bang_chuoi_bi_mat_that_dai_va_ngau_nhien
-JWT_EXPIRES_IN=1d
-
-CLIENT_URL=http://localhost:5173
-
-BRAINTREE_ENVIRONMENT=sandbox
-BRAINTREE_MERCHANT_ID=your_sandbox_merchant_id
-BRAINTREE_PUBLIC_KEY=your_sandbox_public_key
-BRAINTREE_PRIVATE_KEY=your_sandbox_private_key
-
-SMTP_HOST=localhost
-SMTP_PORT=25
-SMTP_FROM_EMAIL=bookings@example.com
-
-SEO_ALLOW_INDEXING=false
+```sql
+CREATE DATABASE IF NOT EXISTS booking_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Ghi chú:
+Set the following values in `backend/.env`. Use the username, password, and port from your MySQL setup. URL-encode special characters in the password.
 
-- `DATABASE_URL` phải khớp mật khẩu MySQL ở bước 2.
-- Tạo `JWT_SECRET` bằng:
+| Variable | Value or setup instructions |
+| --- | --- |
+| `DATABASE_URL` | `mysql://root:YOUR_PASSWORD@127.0.0.1:3306/booking_platform` |
+| `JWT_SECRET` | Generate a secret with `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. |
+| `PORT`, `NODE_ENV` | `5000`, `development` |
+| `CLIENT_URL` | `http://localhost:5173`, matching the Vite origin in your browser |
+| `BRAINTREE_ENVIRONMENT` | `sandbox` |
+| `BRAINTREE_MERCHANT_ID`, `BRAINTREE_PUBLIC_KEY`, `BRAINTREE_PRIVATE_KEY` | Braintree Sandbox credentials for testing payments. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL` | Configure these to test email delivery. Use `localhost` if the SMTP server runs on your machine. |
+| `SEO_ALLOW_INDEXING` | Set to `false` during development so the backend tells crawlers to avoid indexing the site. |
 
-  ```bash
-  node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-  ```
-
-- Braintree: đăng ký tài khoản **Sandbox** riêng tại
-  <https://sandbox.braintreegateway.com>, lấy 3 khóa trong
-  **Settings → API Keys**. Không dùng khóa production khi chạy local.
-- `SMTP_*`: nếu máy không có mail server, hệ thống vẫn chạy bình thường;
-  chỉ phần gửi email xác nhận booking báo lỗi trong log.
-- Không commit file `backend/.env` lên Git.
-
-Sau khi điền `.env`, chạy:
+### 3. Start the backend
 
 ```bash
-npx prisma generate
+cd backend
+npm ci
+npm run prisma:generate
 npx prisma migrate deploy
-npm run seed:admin
 npm run dev
 ```
 
-Backend chạy tại <http://localhost:5000>.
+The backend runs at `http://localhost:5000`. Check the HTTP server at `http://localhost:5000/health`. The expected response is `{"status":"ok"}`.
 
-### 4. Tạo tài khoản admin
+To access the admin dashboard, run `npm run seed:admin` from `backend/` in a separate terminal. You can set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` as environment variables. The script uses the defaults in [seedAdmin.js](backend/scripts/seedAdmin.js) for any omitted values and leaves existing accounts with the same email unchanged.
 
-Lệnh `npm run seed:admin` tạo tài khoản admin mặc định:
+### 4. Start the frontend
 
-- Email: `admin@reservesmith.com`
-- Mật khẩu: `Admin@123`
-
-Có thể đổi thông tin ngay khi tạo bằng biến môi trường.
-
-macOS/Linux:
-
-```bash
-ADMIN_EMAIL=admin@your-domain.com \
-ADMIN_PASSWORD='MatKhauManh123!' \
-ADMIN_NAME='Quản trị viên' \
-npm run seed:admin
-```
-
-Windows PowerShell:
-
-```powershell
-$env:ADMIN_EMAIL="admin@your-domain.com"
-$env:ADMIN_PASSWORD="MatKhauManh123!"
-$env:ADMIN_NAME="Quản trị viên"
-npm run seed:admin
-Remove-Item Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD, Env:ADMIN_NAME
-```
-
-> Đổi mật khẩu admin mặc định trước khi đưa lên môi trường thật. Script có
-> tính idempotent: nếu email đã tồn tại, script chỉ thông báo và không tạo trùng.
-
-### 5. Cấu hình và chạy Frontend
-
-Mở **terminal thứ hai** tại thư mục gốc dự án:
+Open a separate terminal at the project root and run the following commands. The copied `frontend/.env` file already sets `VITE_API_BASE_URL=http://localhost:5000/api` and `VITE_SITE_URL=http://localhost:5173`.
 
 ```bash
 cd frontend
 npm ci
-cp .env.example .env
-```
-
-Windows PowerShell:
-
-```powershell
-cd frontend
-npm ci
-Copy-Item .env.example .env
-```
-
-Mở `frontend/.env` và giữ/đổi cho đúng:
-
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
-VITE_SITE_URL=http://localhost:5173
-```
-
-Sau đó chạy:
-
-```bash
 npm run dev
 ```
 
-Frontend chạy tại <http://localhost:5173>. Backend và frontend phải chạy
-**cùng lúc** ở hai terminal riêng.
+Open `http://localhost:5173`. Browse listings at `/`, view bookings at `/bookings`, and access the host and admin dashboards at `/host` and `/admin`. Sign in at `/auth/login`. A new database needs at least one approved listing before the home page can show results.
 
-### 6. Kiểm tra dự án đã chạy đúng
+## Development and checks
 
-Backend:
+| Command | Directory | Purpose |
+| --- | --- | --- |
+| `npm run lint` | `backend/` | Check the API source with ESLint. |
+| `npm run prisma:migrate` | `backend/` | Create and apply a migration to the development database. |
+| `npm run prisma:studio` | `backend/` | Browse database records in Prisma Studio. |
+| `npm run build` | `frontend/` | Create a production build in `frontend/dist/`. |
+| `npm run preview` | `frontend/` | Preview the build locally. |
 
-```bash
-curl http://localhost:5000/health
-```
+If the API cannot connect to MySQL, check the database service and `DATABASE_URL`. If the browser reports a CORS error, make sure `CLIENT_URL` matches the origin you opened. Before moving data to another machine, back up MySQL and the listing images, stored in `backend/uploads/` locally or the `listing_images` volume in production.
 
-Kết quả mong đợi:
+## Production deployment
 
-```json
-{"status":"ok"}
-```
-
-Mở <http://localhost:5173>, trang chủ phải hiển thị bình thường. Đăng nhập
-admin tại <http://localhost:5173/auth/login>; vào được khu vực `/admin` là đạt.
-
-Kiểm tra build production:
-
-```bash
-cd frontend
-npm run build
-```
-
-Nếu thành công, thư mục `frontend/dist/` sẽ được tạo lại.
-
-### 7. Lỗi thường gặp
-
-| Lỗi | Nguyên nhân / cách xử lý |
-|---|---|
-| `P1001: Can't reach database server` | MySQL chưa chạy, sai cổng, sai `DATABASE_URL` hoặc sai mật khẩu |
-| `P3018` khi migrate | Database cũ/migration lỗi. Với MariaDB 10.4, dùng source mới nhất (migration đã sửa sang `CHANGE COLUMN`), hoặc dùng MySQL 8 |
-| `Prisma Client did not initialize` | Chưa chạy `npx prisma generate` |
-| `EADDRINUSE: 5000` | Cổng 5000 đang bị chiếm. Tắt process cũ hoặc đổi `PORT` trong `backend/.env` |
-| `EADDRINUSE: 5173` | Cổng 5173 đang bị chiếm. Đổi cổng Vite hoặc tắt process cũ |
-| Frontend báo lỗi CORS | `CLIENT_URL` trong `backend/.env` phải đúng bằng địa chỉ frontend, ví dụ `http://localhost:5173` |
-| Upload ảnh lỗi | Kiểm tra thư mục `backend/uploads/` và quyền ghi; chạy lại `npm ci` nếu `sharp` cài lỗi |
-| Không gửi được email | Bình thường nếu máy local không có SMTP; booking vẫn được xử lý |
-| Đăng nhập xong bị mất phiên | Ở production bắt buộc dùng HTTPS vì cookie có `secure: true`; local dùng HTTP vẫn được |
-
-Reset database local (xóa toàn bộ dữ liệu dev):
+1. On a server with Docker Compose, create the root `.env` and `backend/.env` from the example files. Set a dedicated MySQL password, a unique `JWT_SECRET`, `NODE_ENV=production`, and `PORT=5000`. Use `mysql` as the host in `DATABASE_URL` and match the password to `MYSQL_ROOT_PASSWORD`. Use the same full HTTPS URL for the root `SITE_URL` and the backend `CLIENT_URL`, without a trailing slash.
+2. Point DNS to the server and open ports 80 and 443. The [Nginx configuration](frontend/nginx.conf) uses `reservesmith.com` and `www.reservesmith.com`. If you use a different domain, update `server_name` and the certificate paths. Provision certificates before starting the frontend because Nginx loads them on startup. Port 80 must be available for Certbot's initial issuance in standalone mode.
+3. Run `docker compose up -d --build` and check the services with `docker compose ps`. The backend applies pending migrations on startup. Open the home page over HTTPS, then run the command below to check the API from inside the backend container. Browsers require HTTPS to send the production login cookie.
+4. Export `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` in your shell, then create the admin account with `docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD -e ADMIN_NAME backend npm run seed:admin`.
+5. Before accepting live payments, set `BRAINTREE_ENVIRONMENT=production`, provide your production credentials, and register `https://YOUR_DOMAIN/api/payments/braintree-webhook` in Braintree.
 
 ```bash
-cd backend
-npx prisma migrate reset
-npm run seed:admin
+docker compose exec backend node -e "fetch('http://localhost:5000/health').then(async r => { if (!r.ok) process.exitCode = 1; console.log(await r.text()) }).catch(e => { console.error(e.message); process.exitCode = 1 })"
 ```
 
-### 8. Bàn giao kèm dữ liệu (nếu cần)
+### TLS certificates
 
-Export database ở máy cũ:
+For the configured domains, run the following commands from the project root to obtain the initial certificate. Replace the example email address with your administrator email.
 
 ```bash
-mysqldump -u root -p booking_platform > booking_platform.sql
+mkdir -p certbot/conf certbot/www
+docker run --rm -p 80:80 \
+  -v "$PWD/certbot/conf:/etc/letsencrypt" \
+  certbot/certbot certonly --standalone \
+  -d reservesmith.com -d www.reservesmith.com \
+  --email ops@example.com --agree-tos --non-interactive
 ```
 
-Copy thêm thư mục `backend/uploads/` nếu muốn giữ ảnh listing.
-
-Ở máy mới, sau khi đã tạo database và chạy `npx prisma migrate deploy`:
+Once Nginx is running, use webroot for renewals and reload Nginx afterward.
 
 ```bash
-mysql -u root -p booking_platform < booking_platform.sql
+docker run --rm \
+  -v "$PWD/certbot/conf:/etc/letsencrypt" \
+  -v "$PWD/certbot/www:/var/www/certbot" \
+  certbot/certbot renew --webroot -w /var/www/certbot
+docker compose exec frontend nginx -s reload
 ```
 
-Sau đó copy thư mục `backend/uploads/` vào đúng vị trí trong dự án mới.
+### Email and application updates
 
-> Không gửi kèm `backend/.env`. Gửi thông tin tài khoản (mật khẩu MySQL,
-> Braintree, `JWT_SECRET`) qua kênh riêng, không qua Git.
-
-### 9. Checklist bàn giao
-
-- [ ] Đã commit và push toàn bộ thay đổi cần thiết
-- [ ] Không có file `.env`, `node_modules`, `dist` trong source gửi đi
-- [ ] `git status` không còn file quan trọng bị untracked
-- [ ] Đã gửi thông tin secrets qua kênh riêng (nếu cần)
-- [ ] Đã nói rõ dùng MySQL 8 hay MariaDB 10.4+
-- [ ] Nếu bàn giao kèm dữ liệu: đã export database + copy `backend/uploads/`
-- [ ] Máy mới chạy được `GET /health`, mở được frontend và đăng nhập admin
-
-## Triển khai (Deploy)
-
-Xem tệp [`DEPLOY.md`](DEPLOY.md) để đọc hướng dẫn triển khai môi trường production hoàn chỉnh (Docker Compose, cấu hình Nginx/TLS, biến môi trường, thiết lập email Postfix, đăng ký webhook Braintree).
-
-## Tài liệu tham khảo thêm
-
-- [`REPORT.md`](REPORT.md) — Báo cáo tổng thể dự án & Đặc tả yêu cầu phần mềm (SRS)
-- [`usecase.md`](usecase.md) — Đặc tả Use Case & Sơ đồ Use Case chi tiết
-- [`DEPLOY.md`](DEPLOY.md) — Hướng dẫn triển khai production
-- [`DATABASE.md`](DATABASE.md) — Cấu trúc cơ sở dữ liệu chi tiết
-- [`FEATURES.md`](FEATURES.md) — Danh mục tính năng chi tiết
+- **Booking emails.** For Postfix running on the host, set `SMTP_HOST=host.docker.internal`, `SMTP_PORT=25`, and the sender address in `SMTP_FROM_EMAIL`. Restrict relaying to the authorized Docker network. If you run your own mail server, configure SPF, DKIM, DMARC, and PTR records. For authenticated SMTP, provide `SMTP_USER` and `SMTP_PASSWORD`, and set `SMTP_SECURE` according to your mail server configuration.
+- **Application updates.** Run `bash deploy.sh` on the server to pull the latest code, rebuild the images, and restart the services. MySQL data is stored in the `mysql_data` volume. Listing images are stored in `listing_images`. If older records still reference Cloudinary, run `docker compose exec backend npm run migrate:images` to migrate those images to the current storage.
